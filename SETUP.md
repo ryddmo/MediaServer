@@ -325,6 +325,13 @@ vendor-removed functionality, a separate, fully custom mechanism was set up inst
     itself) and must not get silently upgraded out from under them. These packages will
     always show up as "pending" in `apt list --upgradable` — that's expected, they need
     **manual** review, not automatic.
+  - `base-files$` added 2026-11-15 — Ugreen's vendor-customized `/etc/issue`,
+    `/etc/issue.net`, and `os-release` always conflict with Debian's maintainer
+    conffile on a `base-files` update, which `unattended-upgrade` can't resolve
+    unattended. Before the blacklist entry this made `unattended-upgrade` exit
+    non-zero and fire a false "failed" alert on `ugreen-system-updates` even
+    though nothing was actually broken (confirmed via `dpkg -V base-files`). Same
+    "needs manual review" caveat as the packages above.
   - `Unattended-Upgrade::Automatic-Reboot "false"` — never auto-reboot a NAS serving
     Jellyfin/qBittorrent/etc. unattended; the notify script flags if a reboot becomes
     required so it can be done deliberately instead.
