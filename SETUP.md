@@ -228,6 +228,28 @@ Separately found and manually cleaned up: several *fully* complete, already-impo
 downloads (unrelated to the loop above) were still sitting in qBittorrent — caused by
 the seeding-limits issue above, not a second bug.
 
+### One Piece not downloading at all (indexer coverage gap, separate from the loop above)
+
+Different symptom, same show: queue and qBittorrent both empty, no grab activity in
+Sonarr's history beyond manual ignores. Root cause this time wasn't the numbering
+mismatch above — it was that the only indexers configured (1337x, The Pirate Bay,
+EZTV) are general-purpose trackers with essentially no usable One Piece coverage:
+older seasons only had Italian-dub releases using absolute episode numbering Sonarr
+couldn't map to TheTVDB's season/episode scheme (`Unable to identify correct
+episode(s) using release name and scene mappings`), and current-arc seasons (S20+)
+had **zero** releases indexed anywhere.
+
+Fixed by adding **Nyaa.si** (public, no account) as a Prowlarr indexer and syncing it
+to Sonarr (`POST /api/v1/command {"name":"ApplicationIndexerSync"}` in Prowlarr, or
+just wait for the scheduled sync). Nyaa.si's fansub releases use conventional
+season/episode numbering, so Sonarr accepts them where it rejected the dub releases.
+A follow-up `SeriesSearch` grabbed 28 releases spanning both old gap seasons and the
+current arc immediately after. **If a show (anime especially) shows no grab activity
+at all and manual release search returns 0 results across all configured indexers,**
+that's an indexer-coverage gap, not a Sonarr config problem — check whether an
+anime-specific indexer (Nyaa.si, AnimeTosho, SubsPlease) is needed before digging
+further into Sonarr itself.
+
 ## Per-app setup notes
 
 - **PUID/PGID**: `1000`/`10` everywhere (`ryddmo`:`admin`) — matches the ownership
@@ -235,8 +257,9 @@ the seeding-limits issue above, not a second bug.
 - **Auth**: Prowlarr/Sonarr/Radarr/Bazarr all got Forms login +
   "Disabled for Local Addresses", Allowed Hosts =
   `192.168.86.43, dxp4800plus-2b0.local, localhost`.
-- **Indexers** (Prowlarr): 1337x, The Pirate Bay, YTS, EZTV — all public, no account
-  needed. TorrentGalaxy wasn't in Prowlarr's indexer list, skipped.
+- **Indexers** (Prowlarr): 1337x, The Pirate Bay, YTS, EZTV, Nyaa.si — all public, no
+  account needed. TorrentGalaxy wasn't in Prowlarr's indexer list, skipped. Nyaa.si
+  added later specifically for anime coverage — see the One Piece section below.
 - **Download client**: qBittorrent, reached by Sonarr/Radarr/Prowlarr at host `gluetun`,
   port `8080` (not `localhost` — they're separate containers).
 - **Bazarr**: newer versions use "Languages Profiles" rather than a flat language list —
