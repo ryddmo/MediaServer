@@ -357,6 +357,10 @@ vendor-removed functionality, a separate, fully custom mechanism was set up inst
     non-zero and fire a false "failed" alert on `ugreen-system-updates` even
     though nothing was actually broken (confirmed via `dpkg -V base-files`). Same
     "needs manual review" caveat as the packages above.
+  - `docker-buildx-plugin`, `docker-compose-plugin` added 2026-11-18 — same
+    docker.com repo as the already-pinned `docker-ce`/`containerd.io`; kept in
+    lockstep with them rather than letting the CLI plugins drift ahead of the
+    pinned engine version.
   - `Unattended-Upgrade::Automatic-Reboot "false"` — never auto-reboot a NAS serving
     Jellyfin/qBittorrent/etc. unattended; the notify script flags if a reboot becomes
     required so it can be done deliberately instead.
