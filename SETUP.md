@@ -1,7 +1,7 @@
 # MediaServer — Jellyfin + Arr Stack on the Ugreen NAS
 
 Docker Compose stack running on the same Ugreen DXP4800 Plus NAS documented in the
-`nas` repo's `UGOS-SETUP.md` (hostname `dxp4800plus-2b0.local`, LAN IP `192.168.86.43`).
+`nas` repo's `UGREEN-SETUP.md` (hostname `nas.local`, LAN IP `192.168.86.51`).
 Runs **alongside** the existing native Plex install, not replacing it — same media
 library, two media servers.
 
@@ -14,16 +14,16 @@ shape of it.
 | Service | Image | URL | Purpose |
 |---|---|---|---|
 | Gluetun | `qmcgaw/gluetun` | — | VPN gateway (PIA), gives qBittorrent a kill-switched tunnel |
-| qBittorrent | `linuxserver/qbittorrent` | `http://192.168.86.43:8080` | Download client, shares Gluetun's network namespace |
-| FlareSolverr | `flaresolverr/flaresolverr` | `http://192.168.86.43:8191` | Solves Cloudflare challenges for some indexers |
-| Prowlarr | `linuxserver/prowlarr` | `http://192.168.86.43:9696` | Indexer manager, syncs indexers into Sonarr/Radarr |
-| Sonarr | `linuxserver/sonarr` | `http://192.168.86.43:8989` | TV automation |
-| Radarr | `linuxserver/radarr` | `http://192.168.86.43:7878` | Movie automation |
-| Bazarr | `linuxserver/bazarr` | `http://192.168.86.43:6767` | Subtitles (OpenSubtitles.com), watches Sonarr+Radarr |
-| Jellyfin | `linuxserver/jellyfin` | `http://192.168.86.43:8096` | Media server #2, alongside Plex |
+| qBittorrent | `linuxserver/qbittorrent` | `http://192.168.86.51:8080` | Download client, shares Gluetun's network namespace |
+| FlareSolverr | `flaresolverr/flaresolverr` | `http://192.168.86.51:8191` | Solves Cloudflare challenges for some indexers |
+| Prowlarr | `linuxserver/prowlarr` | `http://192.168.86.51:9696` | Indexer manager, syncs indexers into Sonarr/Radarr |
+| Sonarr | `linuxserver/sonarr` | `http://192.168.86.51:8989` | TV automation |
+| Radarr | `linuxserver/radarr` | `http://192.168.86.51:7878` | Movie automation |
+| Bazarr | `linuxserver/bazarr` | `http://192.168.86.51:6767` | Subtitles (OpenSubtitles.com), watches Sonarr+Radarr |
+| Jellyfin | `linuxserver/jellyfin` | `http://192.168.86.51:8096` | Media server #2, alongside Plex |
 
 Everything is LAN-only by design — no ports are forwarded on the router, matching the
-same security posture as Plex/SSH on this box (see `UGOS-SETUP.md`). Remote access, if
+same security posture as Plex/SSH on this box (see `UGREEN-SETUP.md`). Remote access, if
 ever wanted, would go over Tailscale rather than opening anything to the internet.
 
 ## Directory layout (on the NAS)
@@ -256,7 +256,7 @@ further into Sonarr itself.
   `Media` already has.
 - **Auth**: Prowlarr/Sonarr/Radarr/Bazarr all got Forms login +
   "Disabled for Local Addresses", Allowed Hosts =
-  `192.168.86.43, dxp4800plus-2b0.local, localhost`.
+  `192.168.86.51, nas.local, localhost`.
 - **Indexers** (Prowlarr): 1337x, The Pirate Bay, YTS, EZTV, Nyaa.si — all public, no
   account needed. TorrentGalaxy wasn't in Prowlarr's indexer list, skipped. Nyaa.si
   added later specifically for anime coverage — see the One Piece section below.
