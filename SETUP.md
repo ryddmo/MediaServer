@@ -146,6 +146,31 @@ ever feel slow.
     attempt). **If downloads ever go dead again with 0 peers/seeds across every torrent,
     check `Session\Interface` in `qBittorrent.conf` before anything else** — it won't
     show up as an error anywhere.
+14. **A plain `gluetun` restart (not just a full recreate) can strand `qbittorrent` in a
+    dead network namespace, even though `docker inspect` still shows matching container
+    IDs.** Found 2026-11-18: overnight OpenVPN flapping triggered 6 `gluetun` restarts
+    (its container ID stayed the same throughout), but `qbittorrent` — which joins via
+    `network_mode: "service:gluetun"` — was never recreated afterward. Each restart tears
+    down and rebuilds the kernel network namespace under the hood; `qbittorrent`'s process
+    kept the *old* one alive by still holding a reference to it, so it could still reach
+    its own loopback (looked fully healthy from inside), but `gluetun` running in the *new*
+    namespace got `Connection refused` trying to reach qBittorrent's API on `127.0.0.1:8080`
+    — and `Session\Interface` was stuck on `lo`. **`docker inspect <qbittorrent>
+    --format '{{.HostConfig.NetworkMode}}'` matching `gluetun`'s current `{{.Id}}` is not
+    enough to prove they're actually in the same live namespace** — confirm with
+    `docker exec gluetun wget -S -O- http://127.0.0.1:8080/` returning `200`, not just a
+    matching ID. Fixed by `docker compose up -d --force-recreate gluetun` immediately
+    followed by `--force-recreate qbittorrent` (gotcha #5's rule — turns out it applies to
+    *any* gluetun restart, not just an explicit recreate).
+15. **The `VPN_PORT_FORWARDING_UP_COMMAND`/`..._DOWN_COMMAND` wget chain used `;` instead
+    of `&&` between the qBittorrent API call and the ntfy notification** — found during the
+    #14 incident. That meant the "killswitch cleared/engaged" ntfy message could fire
+    (and did, 2026-11-18 09:08) even when the first `wget` to qBittorrent's own API failed,
+    producing a **false-positive "recovered" alert** while qBittorrent was still actually
+    broken. Changed both commands to `&&` so the notification only fires once the actual
+    API call succeeds. `--retry-connrefused` on that first `wget` still retries forever on
+    a plain connection-refused, so this doesn't turn a slow-starting container into a
+    missed alert — it only suppresses the notification for a genuinely failed call.
 
 ## PIA subscription
 
