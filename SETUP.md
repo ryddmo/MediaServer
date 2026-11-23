@@ -171,6 +171,48 @@ ever feel slow.
     API call succeeds. `--retry-connrefused` on that first `wget` still retries forever on
     a plain connection-refused, so this doesn't turn a slow-starting container into a
     missed alert — it only suppresses the notification for a genuinely failed call.
+16. **Every *arr app's own `Allowed Hosts` setting (Settings → General → Security) must
+    include its own Docker Compose service name, or it silently rejects its own
+    container-to-container traffic.** Hit three times so far, each time looking like a
+    completely different problem: Prowlarr (2026-11-21, symptom: Sonarr logged
+    `Searching indexers... 0 active indexers` for every series, no error visible
+    anywhere in Sonarr/Radarr's own UI), then Sonarr itself and Radarr itself
+    (2026-11-23, same symptom pattern, found while investigating unrelated stuck
+    content). Root cause each time: the Allowed Hosts field only had the LAN
+    IP/`nas.local`/`localhost` — not the app's own compose service name (`prowlarr`,
+    `sonarr`, `radarr`) — so ASP.NET Core's host-filtering middleware silently 400'd
+    requests addressed to `http://<service>:<port>/...`, which is exactly how these
+    apps address each other internally. **The tell**: `docker logs <app> | grep
+    HostFiltering` shows `The host '<service>:<port>' does not match an allowed host.`
+    repeating. **The fix** (same every time): add the service name to that app's own
+    Allowed Hosts field, save, restart — it's read once at ASP.NET Core startup, not
+    hot-reloaded, so the in-app "apply" restart is required, not optional. **If this
+    recurs on Bazarr too**: it won't — Bazarr is a Python app, not a Servarr/.NET one,
+    and doesn't have this middleware at all. **Worth checking proactively** whenever a
+    new *arr app is added to the stack, or whenever any one of them starts returning "0
+    active indexers" / can't reach another container that's demonstrably healthy.
+17. **A series' library path pointing at the downloads folder instead of the media
+    folder silently "succeeds" forever and never surfaces as an error.** Found
+    2026-11-23: Modern Family's path in Sonarr was `/data/downloads/Modern Family`
+    instead of `/data/media/TV/Modern Family`. Every episode "import" was a no-op move
+    (source already equaled destination), so Sonarr happily marked the series
+    "Ended — all episodes downloaded" and told qBittorrent to clean up the completed
+    torrents — while the files sat in the downloads folder the whole time, which
+    Jellyfin's library never scans. No error anywhere; it just never showed up in
+    Jellyfin. Separately found a full duplicate copy of Slow Horses (all 6 seasons,
+    scene-release naming, `Read Me.txt` watermark files) sitting at
+    `/volume1/Media/TV/slow.horses` (lowercase, owned by a `claude` user account,
+    dated 2026-11-10) — almost certainly the same mistake made once before and then
+    partially corrected without cleaning up the orphaned copy. **The tell**: a series
+    page in Sonarr showing a path under `/data/downloads/...` instead of
+    `/data/media/...`, or a duplicate-looking folder under `/volume1/Media/TV` with
+    unusual casing/naming next to the properly-managed one. **The fix**: Series → Edit
+    → Path → pick the correct `/data/media/TV/...` root from the dropdown (not a
+    freehand edit) → Sonarr offers to move the files automatically, confirm it. **If a
+    future Claude session is setting up or re-pointing a series' root folder, always
+    pick from Sonarr's own dropdown of existing root folders — never type a path by
+    hand** — the dropdown only ever offers real root folders, so this class of mistake
+    becomes impossible.
 
 ## PIA subscription
 
