@@ -468,11 +468,20 @@ only happened when someone manually ran `docker compose pull && up -d`. Added
   update to avoid disk bloat.
 - **Notifications**: new `ugreen-docker-updates` ntfy topic via Watchtower's built-in
   shoutrrr integration (`WATCHTOWER_NOTIFICATIONS=shoutrrr`,
-  `WATCHTOWER_NOTIFICATION_URL=ntfy://notify.ryddmo.se/ugreen-docker-updates?scheme=https`).
-  **Not yet confirmed empirically** whether a no-op run (nothing to update) stays silent,
-  matching every other topic's "quiet unless something needs attention" convention
-  (gotcha #13's whole motivation) — verify after the first scheduled run, adjust if it
-  turns out to notify on every run regardless of outcome.
+  `WATCHTOWER_NOTIFICATION_URL=ntfy://notify.ryddmo.se/ugreen-docker-updates`,
+  `WATCHTOWER_NOTIFICATION_REPORT=true`, `WATCHTOWER_NO_STARTUP_MESSAGE=true`).
+  **Verified empirically, deliberately diverges from the "silent on success" convention**:
+  tested both a real multi-container update and a true no-op run — Watchtower has no
+  built-in way to suppress its report when nothing updated (`WATCHTOWER_NOTIFICATION_REPORT`
+  always sends a "N Fresh, 0 Updated" summary every run; the plain log-based notifier is
+  worse, it also sends startup/lifecycle chatter). Rather than build a custom filtering
+  wrapper (the `ugreen-unattended-upgrade-notify.sh` pattern) to force true silence, kept
+  the built-in daily summary as a deliberate choice — one message/day at 05:00 doubles as
+  a proof-of-life heartbeat for Watchtower itself (losing that message is itself a signal
+  something's wrong, unlike the other three topics which have no such fallback). The
+  initial `?scheme=https` URL param was dropped — it's deprecated in the shoutrrr ntfy
+  service (warned `replacement=disabletls` in logs) and unnecessary since https is already
+  the default.
 - **Scope note**: Jellyfin is included in auto-apply like every other service (Stefan's
   explicit call) — a scheduled 05:00 update could in theory interrupt an overnight
   stream; revisit if that ever actually happens.

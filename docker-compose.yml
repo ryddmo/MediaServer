@@ -166,7 +166,9 @@ services:
       - WATCHTOWER_SCHEDULE=0 0 5 * * *
       - WATCHTOWER_TIMEZONE=${TZ}
       - WATCHTOWER_NOTIFICATIONS=shoutrrr
-      - WATCHTOWER_NOTIFICATION_URL=ntfy://notify.ryddmo.se/ugreen-docker-updates?scheme=https
+      - WATCHTOWER_NOTIFICATION_URL=ntfy://notify.ryddmo.se/ugreen-docker-updates
+      - WATCHTOWER_NOTIFICATION_REPORT=true
+      - WATCHTOWER_NO_STARTUP_MESSAGE=true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
