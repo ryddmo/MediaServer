@@ -312,6 +312,20 @@ Seeding Limits**): ratio limit `1.0`, seeding time limit `1440` minutes (24h), a
 limit reached left as the default **Pause** (not delete — Sonarr/Radarr do the actual
 removal once qBittorrent reports the torrent as paused/finished).
 
+**Categories existed but weren't actually separating anything (found 2026-12-19).**
+Sonarr/Radarr/Prowlarr each had a qBittorrent category configured (`tv-sonarr`, `radarr`,
+`prowlarr`) with a correct `tvCategory`/category assignment on the Sonarr/Radarr side, but
+every category's own `save_path` in qBittorrent was empty — so everything fell through to
+the literal root (`Session\DefaultSavePath=/data/downloads`) regardless of category,
+tripping Sonarr's `DownloadClientRootFolderCheck` health warning ("you should not download
+to a root folder"). Fixed by creating `/data/downloads/{tv-sonarr,radarr,prowlarr}` (owned
+`abc:wheel` to match qBittorrent's own user — `docker exec` defaults to root, so `chown`
+after `mkdir`) and setting each category's `save_path` via qBittorrent's own API
+(`POST /api/v2/torrents/editCategory`, params `category`/`savePath`) rather than editing
+`categories.json` directly while qBittorrent was running. Confirmed clean by forcing an
+immediate re-check instead of waiting for the next scheduled one:
+`POST /api/v3/command {"name":"CheckHealth"}` against each app's own API.
+
 ## One Piece re-grab loop (anime numbering mismatch)
 
 Sonarr's queue ballooned to **120 duplicate entries**, all for the identical
