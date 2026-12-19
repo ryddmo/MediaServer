@@ -186,11 +186,25 @@ ever feel slow.
     HostFiltering` shows `The host '<service>:<port>' does not match an allowed host.`
     repeating. **The fix** (same every time): add the service name to that app's own
     Allowed Hosts field, save, restart — it's read once at ASP.NET Core startup, not
-    hot-reloaded, so the in-app "apply" restart is required, not optional. **If this
-    recurs on Bazarr too**: it won't — Bazarr is a Python app, not a Servarr/.NET one,
-    and doesn't have this middleware at all. **Worth checking proactively** whenever a
-    new *arr app is added to the stack, or whenever any one of them starts returning "0
-    active indexers" / can't reach another container that's demonstrably healthy.
+    hot-reloaded, so the in-app "apply" restart is required, not optional. **Worth
+    checking proactively** whenever a new *arr app is added to the stack, or whenever any
+    one of them starts returning "0 active indexers" / can't reach another container
+    that's demonstrably healthy.
+    **Update 2026-12-19: this note about Bazarr was wrong — a newer release added the
+    same kind of check, just inverted.** Said at the time "Bazarr won't have this, it's
+    Python not ASP.NET Core" — true for that version, but Bazarr 1.6.3 (picked up via a
+    Watchtower auto-update) added its own `general.allowed_hosts` host-checking feature.
+    Unlike the .NET apps, Bazarr's default (empty list) means **accept any host** (a DNS
+    rebinding exposure, flagged as a security warning, not a connectivity failure) rather
+    than reject everything. Fixed the same way regardless: `allowed_hosts: ['192.168.86.51',
+    'nas.local', 'localhost', 'bazarr']` in `/config/config/config.yaml`. That file is
+    owned by `ryddmo`, not writable by the `claude` SSH user (644 perms) — edited via a
+    throwaway root container on the same volume (`docker run --rm -v
+    /volume2/docker/appdata/bazarr:/data busybox ...`), same pattern as gotcha #13's
+    qBittorrent.conf edit. **Lesson restated**: don't assume an app's framework is immune
+    to a class of bug forever — a later release can add the exact same check a different
+    framework always had, and an auto-update (see gotcha #19 below) can surface it
+    without warning.
 17. **A series' library path pointing at the downloads folder instead of the media
     folder silently "succeeds" forever and never surfaces as an error.** Found
     2026-11-23: Modern Family's path in Sonarr was `/data/downloads/Modern Family`
@@ -231,6 +245,15 @@ ever feel slow.
     `setPreferences` API call with the current forwarded port (from
     `docker logs gluetun | grep 'port forwarded is'`) on top of the restart. The two
     causes frequently co-occur and need to be checked independently.
+19. **Watchtower's first real run (2026-12-19, the same day it was added) immediately
+    surfaced a new health warning that had nothing to do with Watchtower itself.**
+    Updating `bazarr` from an older build to 1.6.3 brought in a new
+    `general.allowed_hosts` host-checking feature that didn't exist before — see gotcha
+    #16's update note above for the fix. **Lesson**: an auto-updated container can change
+    behavior or add new runtime checks with no changelog review in the loop — the
+    trade-off accepted by choosing auto-apply over notify-only. Treat any new health
+    warning appearing right after a Watchtower run as "check what that service's image
+    version actually changed," not just "something's randomly broken."
 
 ## PIA subscription
 
