@@ -213,6 +213,24 @@ ever feel slow.
     pick from Sonarr's own dropdown of existing root folders — never type a path by
     hand** — the dropdown only ever offers real root folders, so this class of mistake
     becomes impossible.
+18. **Gotcha #14's orphaned-netns failure recurred (2026-12-19), this time needing only a
+    plain `docker restart qbittorrent`, not a full force-recreate.** `gluetun` had been
+    recreated ~21h earlier (new VPN session → new network namespace); `qbittorrent`
+    never restarted to rejoin it, so it sat in the old orphaned namespace. Symptom:
+    Radarr/Sonarr/Prowlarr all reported `Connection refused (gluetun:8080)`, but
+    `docker exec qbittorrent wget http://127.0.0.1:8080/` succeeded — misleading, because
+    that just talks to itself inside its own stale namespace. **The tell**: compare
+    `docker exec gluetun readlink /proc/self/ns/net` against
+    `docker exec qbittorrent readlink /proc/self/ns/net` — different inode numbers means
+    they're not actually sharing a namespace, regardless of what `network_mode` says.
+    Also compare `docker ps` uptimes: gluetun's resets on recreate, qbittorrent's doesn't.
+    **The fix this time**: `docker restart qbittorrent` alone was enough to rejoin
+    gluetun's current namespace (no force-recreate needed). **Always recheck
+    `Session\Interface` afterward** — the stuck port-forward handshake during gluetun's
+    restart often *also* leaves it on `lo` (gotcha #13), requiring the manual
+    `setPreferences` API call with the current forwarded port (from
+    `docker logs gluetun | grep 'port forwarded is'`) on top of the restart. The two
+    causes frequently co-occur and need to be checked independently.
 
 ## PIA subscription
 
