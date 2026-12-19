@@ -8,6 +8,8 @@ services:
       - /dev/net/tun:/dev/net/tun
     networks:
       - media
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "8080:8080"   # qBittorrent WebUI (qbittorrent shares this container's network)
       - "6881:6881"   # qBittorrent BT port (TCP)
@@ -33,6 +35,8 @@ services:
     network_mode: "service:gluetun"
     depends_on:
       - gluetun
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
@@ -48,6 +52,8 @@ services:
     container_name: flaresolverr
     networks:
       - media
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "8191:8191"
     environment:
@@ -60,6 +66,8 @@ services:
     container_name: prowlarr
     networks:
       - media
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "9696:9696"
     environment:
@@ -75,6 +83,8 @@ services:
     container_name: sonarr
     networks:
       - media
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "8989:8989"
     environment:
@@ -92,6 +102,8 @@ services:
     container_name: radarr
     networks:
       - media
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "7878:7878"
     environment:
@@ -109,6 +121,8 @@ services:
     container_name: bazarr
     networks:
       - media
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "6767:6767"
     environment:
@@ -125,6 +139,8 @@ services:
     container_name: jellyfin
     networks:
       - media
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "8096:8096"
     environment:
@@ -136,6 +152,23 @@ services:
       - /volume1/Media:/data/media:ro
     devices:
       - /dev/dri:/dev/dri
+    restart: unless-stopped
+
+  watchtower:
+    image: ghcr.io/nicholas-fedor/watchtower:latest
+    container_name: watchtower
+    networks:
+      - media
+    environment:
+      - TZ=${TZ}
+      - WATCHTOWER_LABEL_ENABLE=true
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_SCHEDULE=0 0 5 * * *
+      - WATCHTOWER_TIMEZONE=${TZ}
+      - WATCHTOWER_NOTIFICATIONS=shoutrrr
+      - WATCHTOWER_NOTIFICATION_URL=ntfy://notify.ryddmo.se/ugreen-docker-updates?scheme=https
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
 
 networks:

@@ -388,6 +388,7 @@ Three topics in use:
 | `ugreen-vpn-killswitch` | gluetun forcing qBittorrent onto `lo` (down) / restoring `tun0` (up) | `VPN_PORT_FORWARDING_DOWN_COMMAND`/`_UP_COMMAND` in this repo's `docker-compose.yml` |
 | `ugreen-system-updates` | host OS security/stable package upgrades installed, or a reboot becomes required | `/usr/local/bin/ugreen-unattended-upgrade-notify.sh` on the NAS (see below) |
 | `ugreen-architect` | the daily deterministic health check finds something wrong | `/usr/local/bin/ugreen-systemarkitekt-check.sh` on the NAS (see below) |
+| `ugreen-docker-updates` | Watchtower updates a container image | Watchtower's own shoutrrr notifier, configured in this repo's `docker-compose.yml` (see below) |
 
 Added directly because of gotcha #13 above — the entire point is that the silent
 11-hour outage shouldn't be able to repeat invisibly. All three are deliberately
@@ -434,6 +435,50 @@ vendor-removed functionality, a separate, fully custom mechanism was set up inst
   errors, `InstCount=0 DelCount=0 BrokenCount=0` on the next check, all containers still
   up) — mentioned here so it isn't a surprise if the dpkg changelog/history looks like a
   lot happened at once on that date.
+
+## Watchtower auto-updates (added 2026-12-19)
+
+Every image in this stack was pinned to `:latest` but never actually re-pulled — updates
+only happened when someone manually ran `docker compose pull && up -d`. Added
+`watchtower` to automate that, after Stefan asked how the `*arr` apps get updated.
+
+- **Image**: `ghcr.io/nicholas-fedor/watchtower:latest`, not the original
+  `containrrr/watchtower` — that image was archived (Dec 2025) and breaks against newer
+  Docker API versions. The fork is a confirmed drop-in replacement (same flags/labels).
+- **Opt-in via label, not global scope**: `WATCHTOWER_LABEL_ENABLE=true` on the
+  `watchtower` container, plus `com.centurylinklabs.watchtower.enable=true` added to all
+  8 other services. `watchtower` deliberately has **no** enable label on itself, so it
+  never includes itself in its own update scope — sidesteps the known
+  "Watchtower updated itself and didn't come back" failure mode without needing a
+  pinned version.
+- **Gluetun/qBittorrent coupling (gotcha #14/#18) — verified, not assumed**: confirmed
+  via Watchtower's own docs before shipping this that `network_mode: "service:X"` is
+  auto-detected as an implicit dependency. When `gluetun`'s image updates, Watchtower
+  expands its update set to include `qbittorrent` and recreates it immediately after, in
+  the same run — no extra `depends-on` label needed on top of the `network_mode`/
+  `depends_on` that already existed. This is the one failure mode this feature must
+  never reintroduce; re-verify with
+  `docker exec gluetun readlink /proc/self/ns/net` vs
+  `docker exec qbittorrent readlink /proc/self/ns/net` (must match) after any Watchtower
+  run that touches gluetun.
+- **Schedule**: daily at 05:00 (`WATCHTOWER_SCHEDULE=0 0 5 * * *`) — staggered between
+  the 04:30 unattended-upgrades run and the 09:00 systemarkitekt health check, so updates
+  are settled before that day's health check inspects the stack.
+- **Cleanup**: `WATCHTOWER_CLEANUP=true` — removes superseded images after a successful
+  update to avoid disk bloat.
+- **Notifications**: new `ugreen-docker-updates` ntfy topic via Watchtower's built-in
+  shoutrrr integration (`WATCHTOWER_NOTIFICATIONS=shoutrrr`,
+  `WATCHTOWER_NOTIFICATION_URL=ntfy://notify.ryddmo.se/ugreen-docker-updates?scheme=https`).
+  **Not yet confirmed empirically** whether a no-op run (nothing to update) stays silent,
+  matching every other topic's "quiet unless something needs attention" convention
+  (gotcha #13's whole motivation) — verify after the first scheduled run, adjust if it
+  turns out to notify on every run regardless of outcome.
+- **Scope note**: Jellyfin is included in auto-apply like every other service (Stefan's
+  explicit call) — a scheduled 05:00 update could in theory interrupt an overnight
+  stream; revisit if that ever actually happens.
+- Applying the label change itself recreates all 8 pre-existing services once (compose
+  detects the label as a config diff) — a one-time blip across the whole stack when this
+  was first deployed, not a recurring cost.
 
 ## systemarkitekt (added 2026-11-13)
 
