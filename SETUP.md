@@ -549,6 +549,9 @@ to the home LAN, Tailscale or not. Hence the NAS-native script instead.
 
 ## Open follow-ups
 
+- **Calibre-Web (e-books to the Boox Go 7 via OPDS) — planned, not built.** Full
+  proposal, verification plan and the two open decisions are in
+  `PLAN-calibre-web.md`.
 - Whether to eventually retire Plex now that Jellyfin works well — no decision made,
   running both indefinitely for now.
 - Remote (Tailscale) access to these web UIs — currently LAN-only by design, revisit if
